@@ -318,24 +318,52 @@ function checkWorkerView(){
   var hash = params.get('view');
   if(!hash) return false;
 
-  var emp = null;
-  for(var i=0;i<data.employees.length;i++){
-    if(data.employees[i].shareHash === hash){
-      emp = data.employees[i];
-      break;
-    }
-  }
-
   document.getElementById('adminView').style.display='none';
   var wv = document.getElementById('workerView');
   wv.style.display='';
 
-  if(!emp){
-    wv.innerHTML='<div class="worker-view"><div class="empty"><div class="ico">&#128683;</div><p>This link is invalid or has expired.</p></div></div>';
-    return true;
+  // Show loading state
+  wv.innerHTML='<div class="worker-view" style="text-align:center;padding:80px 20px"><div style="font-size:36px;margin-bottom:12px">&#9203;</div><p style="color:var(--dim)">Loading your PTO info...</p></div>';
+
+  // Fetch from Google Sheets API
+  var apiUrl = WEBAPP_URL + '?hash=' + encodeURIComponent(hash);
+  fetch(apiUrl)
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      if(j.status!=='ok' || !j.employee){
+        wv.innerHTML='<div class="worker-view"><div class="empty"><div class="ico">&#128683;</div><p>This link is invalid or no data has been synced yet.</p></div></div>';
+        return;
+      }
+      renderWorkerView(wv, j.employee, j.settings);
+    })
+    .catch(function(err){
+      console.error('Worker view fetch error:', err);
+      // Fallback: try localStorage (works if on admin's browser)
+      var emp = null;
+      for(var i=0;i<data.employees.length;i++){
+        if(data.employees[i].shareHash === hash){ emp = data.employees[i]; break; }
+      }
+      if(emp){
+        renderWorkerView(wv, emp, data.settings);
+      } else {
+        wv.innerHTML='<div class="worker-view"><div class="empty"><div class="ico">&#128683;</div><p>Could not load PTO data. The link may be invalid or the connection failed.</p></div></div>';
+      }
+    });
+
+  return true;
+}
+
+function renderWorkerView(wv, emp, settings){
+  // Calculate rate using settings
+  var rate;
+  if(emp.customRate!==null && emp.customRate!==undefined && emp.customRate!==''){
+    rate = Number(emp.customRate);
+  } else {
+    var y = yearsEmployed(emp);
+    if(y!==null && settings && y>=settings.boostYears) rate = settings.boostedRate;
+    else rate = settings ? settings.baseRate : 4;
   }
 
-  var rate = accrualRate(emp);
   var y = yearsEmployed(emp);
   var prog = emp.hoursSinceLast||0;
   var pct = Math.min(100,(prog/ACCRUAL_HRS)*100);
@@ -375,7 +403,6 @@ function checkWorkerView(){
       recentLog+
       '<p style="text-align:center;font-size:11px;color:var(--dim);margin-top:30px">Last updated: '+new Date().toLocaleString()+'</p>'+
     '</div>';
-  return true;
 }
 
 /* ===== ACCRUAL LOGIC ===== */
@@ -918,17 +945,27 @@ function getAppsScript(){
     '  var data = JSON.parse(e.postData.contents);\n'+
     '  var ss = SpreadsheetApp.getActiveSpreadsheet();\n'+
     '  \n'+
+    '  // Human-readable Employees sheet\n'+
     '  var empSheet = ss.getSheetByName("Employees") || ss.insertSheet("Employees");\n'+
     '  empSheet.clear();\n'+
     '  if (data.employees && data.employees.length) empSheet.getRange(1,1,data.employees.length,data.employees[0].length).setValues(data.employees);\n'+
     '  \n'+
+    '  // Human-readable PTO Log sheet\n'+
     '  var logSheet = ss.getSheetByName("PTO Log") || ss.insertSheet("PTO Log");\n'+
     '  logSheet.clear();\n'+
     '  if (data.log && data.log.length) logSheet.getRange(1,1,data.log.length,data.log[0].length).setValues(data.log);\n'+
     '  \n'+
+    '  // Settings sheet\n'+
     '  var setSheet = ss.getSheetByName("Settings") || ss.insertSheet("Settings");\n'+
     '  setSheet.clear();\n'+
     '  if (data.settings && data.settings.length) setSheet.getRange(1,1,data.settings.length,data.settings[0].length).setValues(data.settings);\n'+
+    '  \n'+
+    '  // Raw JSON data for worker view API\n'+
+    '  var jsonSheet = ss.getSheetByName("_RawData") || ss.insertSheet("_RawData");\n'+
+    '  jsonSheet.clear();\n'+
+    '  if (data.rawJSON) {\n'+
+    '    jsonSheet.getRange(1,1).setValue(data.rawJSON);\n'+
+    '  }\n'+
     '  \n'+
     '  var props = PropertiesService.getScriptProperties();\n'+
     '  props.setProperty("lastSync", new Date().toISOString());\n'+
@@ -937,6 +974,29 @@ function getAppsScript(){
     '  return ContentService.createTextOutput(JSON.stringify({status:"ok"})).setMimeType(ContentService.MimeType.JSON);\n'+
     '}\n\n'+
     'function doGet(e) {\n'+
+    '  var hash = e && e.parameter && e.parameter.hash ? e.parameter.hash : null;\n'+
+    '  \n'+
+    '  // If hash provided, return that employee\'s data for the worker view\n'+
+    '  if (hash) {\n'+
+    '    var ss = SpreadsheetApp.getActiveSpreadsheet();\n'+
+    '    var jsonSheet = ss.getSheetByName("_RawData");\n'+
+    '    if (!jsonSheet) return ContentService.createTextOutput(JSON.stringify({status:"error",message:"No data"})).setMimeType(ContentService.MimeType.JSON);\n'+
+    '    var raw = jsonSheet.getRange(1,1).getValue();\n'+
+    '    if (!raw) return ContentService.createTextOutput(JSON.stringify({status:"error",message:"No data"})).setMimeType(ContentService.MimeType.JSON);\n'+
+    '    try {\n'+
+    '      var allData = JSON.parse(raw);\n'+
+    '      var emp = null;\n'+
+    '      for (var i = 0; i < allData.employees.length; i++) {\n'+
+    '        if (allData.employees[i].shareHash === hash) { emp = allData.employees[i]; break; }\n'+
+    '      }\n'+
+    '      if (!emp) return ContentService.createTextOutput(JSON.stringify({status:"error",message:"Not found"})).setMimeType(ContentService.MimeType.JSON);\n'+
+    '      return ContentService.createTextOutput(JSON.stringify({status:"ok",employee:emp,settings:allData.settings})).setMimeType(ContentService.MimeType.JSON);\n'+
+    '    } catch(ex) {\n'+
+    '      return ContentService.createTextOutput(JSON.stringify({status:"error",message:ex.toString()})).setMimeType(ContentService.MimeType.JSON);\n'+
+    '    }\n'+
+    '  }\n'+
+    '  \n'+
+    '  // Default: return sync status\n'+
     '  var props = PropertiesService.getScriptProperties();\n'+
     '  var lastSync = props.getProperty("lastSync") || null;\n'+
     '  var empCount = props.getProperty("empCount") || "0";\n'+
@@ -1009,7 +1069,10 @@ function syncSheets(){
 
   var setRows=[['Setting','Value'],['Standard PTO Rate (hrs per 80 worked)',data.settings.baseRate],['Senior PTO Rate (hrs per 80 worked)',data.settings.boostedRate],['Senior Rate After Years',data.settings.boostYears],['Last Synced',new Date().toLocaleString()]];
 
-  var payload=JSON.stringify({employees:empRows,log:logRows,settings:setRows});
+  // Include raw JSON of full data so worker view can fetch employee by hash
+  var rawJSON=JSON.stringify({employees:data.employees,settings:data.settings});
+
+  var payload=JSON.stringify({employees:empRows,log:logRows,settings:setRows,rawJSON:rawJSON});
 
   var preSync=new Date().toISOString();
   fetch(WEBAPP_URL,{
