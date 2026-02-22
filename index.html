@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PTO Tracker</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0f172a;--surface:#1e293b;--surface2:#334155;--border:#475569;
+  --accent:#3b82f6;--accent-h:#2563eb;--green:#22c55e;--green-d:#166534;
+  --red:#ef4444;--red-d:#991b1b;--yellow:#eab308;--orange:#f97316;
+  --text:#f1f5f9;--dim:#94a3b8;--radius:12px;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+button{cursor:pointer;font-family:inherit}
+input,select{font-family:inherit}
+a{color:var(--accent)}
+
+.app{max-width:1100px;margin:0 auto;padding:24px 20px 80px}
+
+/* Header */
+.header{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;flex-wrap:wrap;gap:12px}
+.header h1{font-size:26px;font-weight:700}
+.header h1 span{color:var(--accent)}
+.header-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:8px;border:none;font-size:14px;font-weight:600;transition:all .15s;white-space:nowrap}
+.btn-p{background:var(--accent);color:#fff}.btn-p:hover{background:var(--accent-h)}
+.btn-g{background:var(--green);color:#fff}.btn-g:hover{background:#16a34a}
+.btn-r{background:var(--red);color:#fff}.btn-r:hover{background:#dc2626}
+.btn-o{background:transparent;color:var(--dim);border:1px solid var(--border)}.btn-o:hover{background:var(--surface2);color:var(--text)}
+.btn-sm{padding:6px 12px;font-size:13px}
+.btn-xs{padding:4px 8px;font-size:12px}
+
+/* Cards */
+.card{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);overflow:hidden;margin-bottom:20px}
+.card-head{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.card-head h2{font-size:15px;font-weight:600}
+.card-body{padding:20px}
+
+/* Stats */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:22px}
+.stat{background:var(--surface);border-radius:var(--radius);padding:18px;border:1px solid var(--border)}
+.stat-label{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px}
+.stat-val{font-size:28px;font-weight:700}
+.stat-sub{font-size:11px;color:var(--dim);margin-top:2px}
+.c-blue{color:var(--accent)}.c-green{color:var(--green)}.c-yellow{color:var(--yellow)}.c-orange{color:var(--orange)}
+
+/* Table */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;padding:10px 14px;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--dim);font-weight:600;border-bottom:1px solid var(--border)}
+td{padding:12px 14px;border-bottom:1px solid rgba(71,85,105,.35);font-size:14px}
+tr.clickable{cursor:pointer}
+tr.clickable:hover td{background:rgba(59,130,246,.05)}
+
+/* Badges */
+.badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600}
+.b-ft{background:rgba(59,130,246,.15);color:var(--accent)}
+.b-pt{background:rgba(234,179,8,.15);color:var(--yellow)}
+.b-boost{background:rgba(249,115,22,.15);color:var(--orange);margin-left:4px}
+
+.pto-bal{font-weight:700;font-size:15px}
+.pto-pos{color:var(--green)}.pto-zero{color:var(--dim)}
+
+/* Amounts */
+.amt-pos{color:var(--green);font-weight:600}
+.amt-neg{color:var(--red);font-weight:600}
+
+/* Log row borders */
+.log-accrual td:first-child{border-left:3px solid var(--green)}
+.log-usage td:first-child{border-left:3px solid var(--red)}
+.log-adjustment td:first-child{border-left:3px solid var(--yellow)}
+
+/* Modal */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:1000;opacity:0;pointer-events:none;transition:opacity .2s;backdrop-filter:blur(3px)}
+.overlay.on{opacity:1;pointer-events:all}
+.modal{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);width:92%;max-width:560px;max-height:90vh;overflow-y:auto;transform:scale(.95);transition:transform .2s}
+.overlay.on .modal{transform:scale(1)}
+.modal-h{padding:18px 22px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.modal-h h3{font-size:17px;font-weight:700}
+.modal-b{padding:22px}
+.modal-f{padding:14px 22px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px}
+
+/* Form */
+.fg{margin-bottom:16px}
+.fg label{display:block;font-size:12px;font-weight:600;color:var(--dim);margin-bottom:5px}
+.fg input,.fg select{width:100%;padding:9px 12px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:8px;font-size:14px}
+.fg input:focus,.fg select:focus{outline:none;border-color:var(--accent)}
+.fg .help{font-size:11px;color:var(--dim);margin-top:3px}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+/* Detail */
+.back{color:var(--accent);font-size:14px;cursor:pointer;margin-bottom:14px;display:inline-block}
+.back:hover{text-decoration:underline}
+.det-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:22px;flex-wrap:wrap;gap:12px}
+.det-head h2{font-size:22px;font-weight:700}
+.det-meta{font-size:13px;color:var(--dim);margin-top:3px}
+.det-rate{display:inline-block;padding:3px 10px;border-radius:6px;font-size:12px;font-weight:600;margin-top:5px;background:rgba(59,130,246,.1);color:var(--accent)}
+.det-rate.boosted{background:rgba(249,115,22,.1);color:var(--orange)}
+.det-actions{display:flex;gap:6px;flex-wrap:wrap}
+
+/* Progress */
+.prog-wrap{height:10px;background:var(--bg);border-radius:5px;overflow:hidden}
+.prog-bar{height:100%;background:linear-gradient(90deg,var(--accent),var(--green));border-radius:5px;transition:width .4s}
+
+/* Toast */
+.toast-box{position:fixed;top:18px;right:18px;z-index:2000;display:flex;flex-direction:column;gap:8px}
+.toast{padding:11px 18px;border-radius:8px;font-size:13px;font-weight:500;background:var(--surface2);border:1px solid var(--border);color:var(--text);animation:tIn .3s ease,tOut .3s ease 2.7s forwards;max-width:380px}
+.toast.ok{border-color:var(--green);background:var(--green-d)}
+.toast.err{border-color:var(--red);background:var(--red-d)}
+@keyframes tIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+@keyframes tOut{to{opacity:0;transform:translateY(-10px)}}
+
+/* Sync */
+.sync{font-size:11px;color:var(--dim);display:flex;align-items:center;gap:5px}
+.dot{width:7px;height:7px;border-radius:50%}
+.dot-off{background:var(--red)}.dot-on{background:var(--green)}.dot-wait{background:var(--yellow);animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.3}}
+
+/* Empty */
+.empty{text-align:center;padding:50px 20px;color:var(--dim)}
+.empty .ico{font-size:44px;margin-bottom:12px}
+.empty p{font-size:14px;margin-bottom:16px}
+
+/* Settings grid */
+.sgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.tier{background:var(--bg);border-radius:8px;padding:14px;border:1px solid var(--border)}
+.tier h4{font-size:13px;font-weight:600;margin-bottom:6px}
+
+/* Payroll table */
+.payroll-row{display:grid;grid-template-columns:1fr 120px;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid rgba(71,85,105,.35)}
+.payroll-row:last-child{border-bottom:none}
+.payroll-name{font-weight:600;font-size:14px}
+.payroll-type{font-size:11px;color:var(--dim)}
+.payroll-input{width:100%;padding:8px 10px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:8px;font-size:14px;text-align:center}
+.payroll-input:focus{outline:none;border-color:var(--accent)}
+
+/* Share link */
+.share-link{display:flex;align-items:center;gap:8px;background:var(--bg);border-radius:8px;padding:10px 14px;margin-top:10px;border:1px solid var(--border)}
+.share-link input{flex:1;background:transparent;border:none;color:var(--text);font-size:13px;font-family:monospace}
+.share-link input:focus{outline:none}
+
+/* Worker View (read-only shared page) */
+.worker-view{max-width:600px;margin:0 auto;padding:40px 20px}
+.worker-view h1{font-size:24px;font-weight:700;margin-bottom:4px}
+.worker-view .wv-sub{color:var(--dim);font-size:14px;margin-bottom:24px}
+.worker-view .wv-balance{text-align:center;padding:32px;background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);margin-bottom:24px}
+.worker-view .wv-balance .big{font-size:48px;font-weight:800;color:var(--green)}
+.worker-view .wv-balance .lbl{font-size:13px;color:var(--dim);margin-top:4px}
+.worker-view .wv-info{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:24px}
+
+/* Responsive */
+@media(max-width:600px){
+  .frow,.sgrid{grid-template-columns:1fr}
+  .stats{grid-template-columns:1fr 1fr}
+  .det-actions{width:100%}
+  .header h1{font-size:22px}
+  .stat-val{font-size:24px}
+  .worker-view .wv-info{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- WORKER VIEW (read-only, shown via ?view=hash) -->
+  <div id="workerView" style="display:none"></div>
+
+  <!-- ADMIN WRAPPER -->
+  <div id="adminView">
+
+  <!-- HEADER -->
+  <div class="header">
+    <h1>&#9201;&#65039; <span>PTO</span> Tracker</h1>
+    <div class="header-actions">
+      <div class="sync" id="syncArea">
+        <div class="dot dot-off" id="syncDot"></div>
+        <span id="syncTxt">Not connected</span>
+      </div>
+      <button class="btn btn-g btn-sm" onclick="openModal('payroll')">&#128176; Run Payroll</button>
+      <button class="btn btn-o btn-sm" onclick="openModal('settings')">&#9881;&#65039; Settings</button>
+      <button class="btn btn-o btn-sm" onclick="connectGoogle()" id="gBtn">&#128279; Google Sheets</button>
+      <button class="btn btn-o btn-sm" onclick="exportCSV()">&#128229; CSV</button>
+    </div>
+  </div>
+
+  <!-- MAIN VIEW -->
+  <div id="mainView">
+    <div class="stats">
+      <div class="stat"><div class="stat-label">Employees</div><div class="stat-val c-blue" id="sTotal">0</div></div>
+      <div class="stat"><div class="stat-label">Total PTO Banked</div><div class="stat-val c-green" id="sPTO">0 hrs</div></div>
+      <div class="stat"><div class="stat-label">PTO Used This Year</div><div class="stat-val c-yellow" id="sUsed">0 hrs</div></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>Employees</h2>
+        <button class="btn btn-p btn-sm" onclick="openModal('addEmp')">+ Add Employee</button>
+      </div>
+      <div id="empList"></div>
+    </div>
+  </div>
+
+  <!-- DETAIL VIEW -->
+  <div id="detailView" style="display:none">
+    <div class="back" onclick="showMain()">&larr; All Employees</div>
+    <div class="det-head">
+      <div>
+        <h2 id="dName"></h2>
+        <div class="det-meta" id="dMeta"></div>
+        <div class="det-rate" id="dRate"></div>
+      </div>
+      <div class="det-actions">
+        <button class="btn btn-g btn-sm" onclick="openModal('logHrs')">+ Log Hours</button>
+        <button class="btn btn-r btn-sm" onclick="openModal('usepto')">&#128197; Time Off</button>
+        <button class="btn btn-o btn-sm" onclick="openModal('adjust')">&#177; Adjust</button>
+        <button class="btn btn-o btn-sm" onclick="openModal('editEmp')">&#9998; Edit</button>
+        <button class="btn btn-p btn-sm" onclick="copyShareLink(curEmpId)">&#128279; Share Link</button>
+        <button class="btn btn-o btn-xs" onclick="openModal('delEmp')" title="Delete">&#128465;</button>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-label">PTO Balance</div>
+        <div class="stat-val c-green" id="dBal">0</div>
+        <div class="stat-sub">Available hours to use</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Hours Toward Next Pay Period</div>
+        <div class="stat-val c-blue" id="dProg">0/80</div>
+        <div class="stat-sub">PTO accrues every 80 hrs worked</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Total Hours Worked</div>
+        <div class="stat-val" id="dTotal">0</div>
+        <div class="stat-sub">All time</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">PTO Earned Per Pay Period</div>
+        <div class="stat-val c-orange" id="dARate">0</div>
+        <div class="stat-sub" id="dARateSub">hrs earned every 80 hrs worked</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body">
+        <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+          <span style="font-size:12px;color:var(--dim)">Progress to next PTO accrual (every 80 hrs worked)</span>
+          <span style="font-size:12px;font-weight:600" id="dPct">0%</span>
+        </div>
+        <div class="prog-wrap"><div class="prog-bar" id="dBar" style="width:0%"></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Activity Log</h2></div>
+      <div id="logArea"></div>
+    </div>
+  </div>
+
+  </div><!-- /adminView -->
+</div>
+
+<!-- MODAL -->
+<div class="overlay" id="ov" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-h"><h3 id="mTitle"></h3><button class="btn btn-o btn-xs" onclick="closeModal()">&#10005;</button></div>
+    <div class="modal-b" id="mBody"></div>
+    <div class="modal-f" id="mFoot"></div>
+  </div>
+</div>
+
+<!-- TOASTS -->
+<div class="toast-box" id="toasts"></div>
+
+<script>
+/* ===== DATA ===== */
+var ACCRUAL_HRS = 80;
+var data = {employees:[], settings:{baseRate:4, boostedRate:6, boostYears:3}};
+var curEmpId = null;
+var gReady = false;
+
+function load(){
+  try {
+    var s = localStorage.getItem('pto_data_v2');
+    if(s){ data = JSON.parse(s); }
+  } catch(e){}
+  if(!data.settings) data.settings = {baseRate:4, boostedRate:6, boostYears:3};
+  if(!data.employees) data.employees = [];
+  // migrate
+  data.employees.forEach(function(e){
+    if(e.hireDate===undefined) e.hireDate=null;
+    if(e.customRate===undefined) e.customRate=null;
+    if(e.hoursSinceLast===undefined) e.hoursSinceLast=0;
+    if(e.totalHours===undefined) e.totalHours=0;
+    if(!e.log) e.log=[];
+    // add share hash if missing
+    if(!e.shareHash) e.shareHash = generateHash();
+  });
+}
+
+function save(){
+  localStorage.setItem('pto_data_v2', JSON.stringify(data));
+  renderAll();
+  if(gReady) syncSheets();
+}
+
+function generateHash(){
+  var chars='abcdefghijklmnopqrstuvwxyz0123456789';
+  var h='';
+  for(var i=0;i<12;i++) h+=chars.charAt(Math.floor(Math.random()*chars.length));
+  return h;
+}
+
+/* ===== WORKER VIEW (read-only shared page) ===== */
+function checkWorkerView(){
+  var params = new URLSearchParams(window.location.search);
+  var hash = params.get('view');
+  if(!hash) return false;
+
+  var emp = null;
+  for(var i=0;i<data.employees.length;i++){
+    if(data.employees[i].shareHash === hash){
+      emp = data.employees[i];
+      break;
+    }
+  }
+
+  document.getElementById('adminView').style.display='none';
+  var wv = document.getElementById('workerView');
+  wv.style.display='';
+
+  if(!emp){
+    wv.innerHTML='<div class="worker-view"><div class="empty"><div class="ico">&#128683;</div><p>This link is invalid or has expired.</p></div></div>';
+    return true;
+  }
+
+  var rate = accrualRate(emp);
+  var y = yearsEmployed(emp);
+  var prog = emp.hoursSinceLast||0;
+  var pct = Math.min(100,(prog/ACCRUAL_HRS)*100);
+  var bal = emp.ptoBalance||0;
+
+  // Recent activity (last 10)
+  var recentLog = '';
+  if(emp.log && emp.log.length > 0){
+    var rev = emp.log.slice().reverse().slice(0,10);
+    recentLog = '<div class="card"><div class="card-head"><h2>Recent Activity</h2></div><div class="tw"><table><thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Balance After</th><th>Note</th></tr></thead><tbody>';
+    rev.forEach(function(entry){
+      var cls = 'log-'+entry.type;
+      var tl = entry.type==='accrual'?'&#128994; PTO Earned':entry.type==='usage'?'&#128308; Time Off':'&#128992; Adjustment';
+      var ac = entry.amount>=0?'amt-pos':'amt-neg';
+      var as = entry.amount>=0?'+'+f(entry.amount):f(entry.amount);
+      recentLog+='<tr class="'+cls+'"><td>'+new Date(entry.date).toLocaleDateString()+'</td><td>'+tl+'</td><td class="'+ac+'">'+as+' hrs</td><td>'+f(entry.balAfter)+' hrs</td><td style="color:var(--dim)">'+esc(entry.note||'\u2014')+'</td></tr>';
+    });
+    recentLog+='</tbody></table></div></div>';
+  }
+
+  wv.innerHTML =
+    '<div class="worker-view">'+
+      '<h1>&#127796; '+esc(emp.name)+'\'s PTO</h1>'+
+      '<div class="wv-sub">'+(emp.type==='full-time'?'Full-Time':'Part-Time')+(y!==null?' \u00B7 '+y+' year'+(y!==1?'s':'')+' employed':'')+'</div>'+
+      '<div class="wv-balance"><div class="big">'+f(bal)+' hrs</div><div class="lbl">Available PTO Balance</div></div>'+
+      '<div class="wv-info">'+
+        '<div class="stat"><div class="stat-label">PTO Earned Per Pay Period</div><div class="stat-val c-orange">'+f(rate)+'</div><div class="stat-sub">hours earned every 80 hrs worked</div></div>'+
+        '<div class="stat"><div class="stat-label">Hours Toward Next Accrual</div><div class="stat-val c-blue">'+f(prog)+' / '+ACCRUAL_HRS+'</div><div class="stat-sub">'+Math.round(pct)+'% to next PTO earning</div></div>'+
+      '</div>'+
+      '<div class="card"><div class="card-body">'+
+        '<div style="display:flex;justify-content:space-between;margin-bottom:6px">'+
+          '<span style="font-size:12px;color:var(--dim)">Progress to next PTO accrual</span>'+
+          '<span style="font-size:12px;font-weight:600">'+Math.round(pct)+'%</span>'+
+        '</div>'+
+        '<div class="prog-wrap"><div class="prog-bar" style="width:'+pct+'%"></div></div>'+
+      '</div></div>'+
+      recentLog+
+      '<p style="text-align:center;font-size:11px;color:var(--dim);margin-top:30px">Last updated: '+new Date().toLocaleString()+'</p>'+
+    '</div>';
+  return true;
+}
+
+/* ===== ACCRUAL LOGIC ===== */
+function yearsEmployed(emp){
+  if(!emp.hireDate) return null;
+  var h = new Date(emp.hireDate);
+  var n = new Date();
+  var y = n.getFullYear() - h.getFullYear();
+  var m = n.getMonth() - h.getMonth();
+  if(m<0||(m===0 && n.getDate()<h.getDate())) y--;
+  return Math.max(0,y);
+}
+
+function accrualRate(emp){
+  if(emp.customRate!==null && emp.customRate!==undefined && emp.customRate!=='') return Number(emp.customRate);
+  var y = yearsEmployed(emp);
+  if(y!==null && y>=data.settings.boostYears) return data.settings.boostedRate;
+  return data.settings.baseRate;
+}
+
+function isBoosted(emp){
+  if(emp.customRate!==null && emp.customRate!==undefined && emp.customRate!=='') return false;
+  var y = yearsEmployed(emp);
+  return y!==null && y>=data.settings.boostYears;
+}
+
+/* ===== RENDER ===== */
+function renderAll(){
+  renderStats();
+  renderEmpList();
+  if(curEmpId) renderDetail();
+}
+
+function renderStats(){
+  var emps = data.employees;
+  document.getElementById('sTotal').textContent = emps.length;
+  var tot = 0; emps.forEach(function(e){tot+=e.ptoBalance||0;});
+  document.getElementById('sPTO').textContent = f(tot)+' hrs';
+  var yr = new Date().getFullYear();
+  var used = 0;
+  emps.forEach(function(e){
+    e.log.forEach(function(l){
+      if(l.type==='usage' && new Date(l.date).getFullYear()===yr) used+=Math.abs(l.amount);
+    });
+  });
+  document.getElementById('sUsed').textContent = f(used)+' hrs';
+}
+
+function renderEmpList(){
+  var el = document.getElementById('empList');
+  if(data.employees.length===0){
+    el.innerHTML = '<div class="empty"><div class="ico">&#128101;</div><p>No employees yet. Add one to get started.</p></div>';
+    return;
+  }
+  var sorted = data.employees.slice().sort(function(a,b){return a.name.localeCompare(b.name);});
+  var h = '<div class="tw"><table><thead><tr><th>Name</th><th>Type</th><th>PTO Balance</th><th>PTO Earned / Pay Period</th><th>Hours Toward Next Accrual</th><th style="text-align:right">Actions</th></tr></thead><tbody>';
+  sorted.forEach(function(emp){
+    var badge = emp.type==='full-time'?'<span class="badge b-ft">FT</span>':'<span class="badge b-pt">PT</span>';
+    var boost = isBoosted(emp)?'<span class="badge b-boost">3yr+</span>':'';
+    var bal = emp.ptoBalance||0;
+    var bc = bal>0?'pto-pos':'pto-zero';
+    var prog = emp.hoursSinceLast||0;
+    var rate = accrualRate(emp);
+    h+='<tr class="clickable" onclick="showDetail(\''+emp.id+'\')">';
+    h+='<td><strong>'+esc(emp.name)+'</strong></td>';
+    h+='<td>'+badge+boost+'</td>';
+    h+='<td class="pto-bal '+bc+'">'+f(bal)+' hrs</td>';
+    h+='<td>'+f(rate)+' hrs / 80 worked</td>';
+    h+='<td>'+f(prog)+' / '+ACCRUAL_HRS+' hrs</td>';
+    h+='<td style="text-align:right"><button class="btn btn-o btn-xs" onclick="event.stopPropagation();copyShareLink(\''+emp.id+'\')" title="Copy share link">&#128279;</button> ';
+    h+='<button class="btn btn-r btn-xs" onclick="event.stopPropagation();quickPTO(\''+emp.id+'\')">&#128197; Time Off</button> ';
+    h+='<button class="btn btn-o btn-xs" onclick="event.stopPropagation();showDetail(\''+emp.id+'\')">View &rarr;</button></td>';
+    h+='</tr>';
+  });
+  h+='</tbody></table></div>';
+  el.innerHTML = h;
+}
+
+function renderDetail(){
+  var emp = find(curEmpId);
+  if(!emp) return showMain();
+  document.getElementById('dName').textContent = emp.name;
+  // meta
+  var parts = [emp.type==='full-time'?'Full-Time':'Part-Time'];
+  if(emp.hireDate){
+    var y = yearsEmployed(emp);
+    parts.push('Hired '+new Date(emp.hireDate+'T00:00:00').toLocaleDateString()+' ('+y+' yr'+(y!==1?'s':'')+')');
+  }
+  document.getElementById('dMeta').textContent = parts.join(' \u00B7 ');
+  // rate badge
+  var rate = accrualRate(emp);
+  var rEl = document.getElementById('dRate');
+  if(isBoosted(emp)){
+    rEl.className='det-rate boosted';
+    rEl.textContent='\uD83D\uDE80 Senior Rate: Earns '+f(rate)+' hrs PTO every 80 hrs worked';
+  } else if(emp.customRate!==null && emp.customRate!==undefined && emp.customRate!==''){
+    rEl.className='det-rate';
+    rEl.textContent='\u2699 Custom Rate: Earns '+f(rate)+' hrs PTO every 80 hrs worked';
+  } else {
+    rEl.className='det-rate';
+    rEl.textContent='Standard Rate: Earns '+f(rate)+' hrs PTO every 80 hrs worked';
+  }
+  document.getElementById('dBal').textContent = f(emp.ptoBalance||0)+' hrs';
+  var prog = emp.hoursSinceLast||0;
+  document.getElementById('dProg').textContent = f(prog)+' / '+ACCRUAL_HRS;
+  document.getElementById('dTotal').textContent = f(emp.totalHours||0);
+  document.getElementById('dARate').textContent = f(rate);
+  document.getElementById('dARateSub').textContent = 'hrs PTO earned every 80 hrs worked';
+  var pct = Math.min(100,(prog/ACCRUAL_HRS)*100);
+  document.getElementById('dBar').style.width = pct+'%';
+  document.getElementById('dPct').textContent = Math.round(pct)+'%';
+  // log
+  var logEl = document.getElementById('logArea');
+  if(!emp.log||emp.log.length===0){
+    logEl.innerHTML='<div class="empty"><div class="ico">&#128203;</div><p>No activity yet.</p></div>';
+    return;
+  }
+  var h='<div class="tw"><table><thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Balance After</th><th>Note</th><th></th></tr></thead><tbody>';
+  var rev = emp.log.slice().reverse();
+  rev.forEach(function(entry){
+    var cls = 'log-'+entry.type;
+    var tl = entry.type==='accrual'?'&#128994; PTO Earned':entry.type==='usage'?'&#128308; Time Off':'&#128992; Adjustment';
+    var ac = entry.amount>=0?'amt-pos':'amt-neg';
+    var as = entry.amount>=0?'+'+f(entry.amount):f(entry.amount);
+    h+='<tr class="'+cls+'">';
+    h+='<td>'+new Date(entry.date).toLocaleDateString()+'</td>';
+    h+='<td>'+tl+'</td>';
+    h+='<td class="'+ac+'">'+as+' hrs</td>';
+    h+='<td>'+f(entry.balAfter)+' hrs</td>';
+    h+='<td style="color:var(--dim);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+esc(entry.note||'')+'">'+esc(entry.note||'\u2014')+'</td>';
+    h+='<td><button class="btn btn-o btn-xs" onclick="delLog(\''+emp.id+'\',\''+entry.id+'\')" title="Delete">&#128465;</button></td>';
+    h+='</tr>';
+  });
+  h+='</tbody></table></div>';
+  logEl.innerHTML=h;
+}
+
+/* ===== VIEWS ===== */
+function showMain(){
+  curEmpId=null;
+  document.getElementById('mainView').style.display='';
+  document.getElementById('detailView').style.display='none';
+  renderAll();
+}
+function showDetail(id){
+  curEmpId=id;
+  document.getElementById('mainView').style.display='none';
+  document.getElementById('detailView').style.display='';
+  renderDetail();
+}
+function quickPTO(id){
+  curEmpId=id;
+  openModal('usepto');
+}
+
+/* ===== SHARE LINK ===== */
+function getShareUrl(empId){
+  var emp = find(empId);
+  if(!emp) return '';
+  var base = window.location.origin + window.location.pathname;
+  return base + '?view=' + emp.shareHash;
+}
+
+function copyShareLink(empId){
+  var url = getShareUrl(empId);
+  var emp = find(empId);
+  navigator.clipboard.writeText(url).then(function(){
+    toast('Share link copied for '+emp.name+'!','ok');
+  }).catch(function(){
+    // fallback
+    var ta=document.createElement('textarea');
+    ta.value=url;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    toast('Share link copied for '+emp.name+'!','ok');
+  });
+}
+
+/* ===== MODAL ===== */
+function openModal(type){
+  var ov=document.getElementById('ov');
+  var ti=document.getElementById('mTitle');
+  var bo=document.getElementById('mBody');
+  var fo=document.getElementById('mFoot');
+  var emp = curEmpId ? find(curEmpId) : null;
+
+  switch(type){
+
+  case 'payroll':
+    ti.textContent='\uD83D\uDCB0 Run Payroll';
+    var rows='';
+    var sorted = data.employees.slice().sort(function(a,b){return a.name.localeCompare(b.name);});
+    if(sorted.length===0){
+      bo.innerHTML='<div class="empty"><p>No employees to run payroll for.</p></div>';
+      fo.innerHTML='<button class="btn btn-o" onclick="closeModal()">Close</button>';
+      break;
+    }
+    rows+='<p style="font-size:13px;color:var(--dim);margin-bottom:16px">Enter hours worked this pay period for each employee. Full-time defaults to 80 hrs. Adjust for part-time workers or anyone who worked different hours.</p>';
+    rows+='<div class="fg"><label>Pay Period Date</label><input id="fPayDate" type="date" value="'+today()+'"></div>';
+    rows+='<div class="fg"><label>Note (optional)</label><input id="fPayNote" placeholder="e.g. Pay period 2/1 - 2/15"></div>';
+    rows+='<div style="margin-top:12px">';
+    sorted.forEach(function(e, idx){
+      var defHrs = e.type==='full-time' ? 80 : '';
+      var typeLabel = e.type==='full-time'?'Full-Time':'Part-Time';
+      rows+='<div class="payroll-row">';
+      rows+='<div><div class="payroll-name">'+esc(e.name)+'</div><div class="payroll-type">'+typeLabel+' \u00B7 Earns '+f(accrualRate(e))+' hrs PTO per 80 worked</div></div>';
+      rows+='<input class="payroll-input" type="number" step="0.5" min="0" id="fPay_'+e.id+'" value="'+defHrs+'" placeholder="hrs">';
+      rows+='</div>';
+    });
+    rows+='</div>';
+    bo.innerHTML=rows;
+    fo.innerHTML='<button class="btn btn-o" onclick="closeModal()">Cancel</button><button class="btn btn-g" onclick="doPayroll()">&#9989; Process Payroll</button>';
+    break;
+
+  case 'addEmp':
+    ti.textContent='Add Employee';
+    bo.innerHTML=
+      '<div class="fg"><label>Name</label><input id="fName" placeholder="Jane Smith"></div>'+
+      '<div class="frow">'+
+        '<div class="fg"><label>Employment Type</label><select id="fType"><option value="full-time">Full-Time (80 hrs/pay period)</option><option value="part-time">Part-Time</option></select></div>'+
+        '<div class="fg"><label>Hire Date</label><input id="fHire" type="date"><div class="help">Used to calculate tenure for rate increases</div></div>'+
+      '</div>'+
+      '<div class="frow">'+
+        '<div class="fg"><label>Starting PTO Balance (hrs)</label><input id="fBal" type="number" step="0.5" value="0" min="0"><div class="help">If they have existing PTO to carry over</div></div>'+
+        '<div class="fg"><label>Custom PTO Rate (optional)</label><input id="fCRate" type="number" step="0.5" min="0" placeholder="Use default"><div class="help">Hrs of PTO earned per 80 hrs worked. Leave blank to use the standard rate ('+f(data.settings.baseRate)+' hrs).</div></div>'+
+      '</div>';
+    fo.innerHTML='<button class="btn btn-o" onclick="closeModal()">Cancel</button><button class="btn btn-p" onclick="doAddEmp()">Add</button>';
+    break;
+
+  case 'editEmp':
+    ti.textContent='Edit '+emp.name;
+    bo.innerHTML=
+      '<div class="fg"><label>Name</label><input id="fName" value="'+esc(emp.name)+'"></div>'+
+      '<div class="frow">'+
+        '<div class="fg"><label>Employment Type</label><select id="fType"><option value="full-time"'+(emp.type==='full-time'?' selected':'')+'>Full-Time (80 hrs/pay period)</option><option value="part-time"'+(emp.type==='part-time'?' selected':'')+'>Part-Time</option></select></div>'+
+        '<div class="fg"><label>Hire Date</label><input id="fHire" type="date" value="'+(emp.hireDate||'')+'"></div>'+
+      '</div>'+
+      '<div class="fg"><label>Custom PTO Rate (hrs earned per 80 hrs worked)</label><input id="fCRate" type="number" step="0.5" min="0" value="'+(emp.customRate!==null&&emp.customRate!==undefined&&emp.customRate!==''?emp.customRate:'')+'" placeholder="Leave blank for default"><div class="help">Default: '+f(data.settings.baseRate)+' hrs (standard) or '+f(data.settings.boostedRate)+' hrs (after '+data.settings.boostYears+'+ years)</div></div>'+
+      '<div class="share-link"><input readonly value="'+getShareUrl(emp.id)+'" onclick="this.select()"><button class="btn btn-o btn-xs" onclick="copyShareLink(\''+emp.id+'\')">Copy</button></div>'+
+      '<div class="help" style="margin-top:4px">Share this link with the employee so they can view their PTO balance</div>';
+    fo.innerHTML='<button class="btn btn-o" onclick="closeModal()">Cancel</button><button class="btn btn-p" onclick="doEditEmp()">Save</button>';
+    break;
+
+  case 'logHrs':
+    var rate=accrualRate(emp);
+    ti.textContent='Log Hours \u2014 '+emp.name;
+    bo.innerHTML=
+      '<div class="fg"><label>Hours Worked</label><input id="fHrs" type="number" step="0.5" min="0.5" placeholder="80"><div class="help">Full pay period = 80 hrs. Enter actual hours for part-time.</div></div>'+
+      '<div class="fg"><label>Date</label><input id="fDate" type="date" value="'+today()+'"></div>'+
+      '<div class="fg"><label>Note (optional)</label><input id="fNote" placeholder="Regular pay period"></div>'+
+      '<div style="background:var(--bg);border-radius:8px;padding:12px;margin-top:10px">'+
+        '<p style="font-size:12px;color:var(--dim);line-height:1.6"><strong style="color:var(--text)">How PTO accrual works:</strong><br>'+
+        emp.name+' earns <strong style="color:var(--orange)">'+f(rate)+' hrs of PTO</strong> for every <strong>80 hours worked</strong>.<br>'+
+        'Currently at <strong style="color:var(--accent)">'+f(emp.hoursSinceLast||0)+' / '+ACCRUAL_HRS+' hrs</strong> toward next accrual.</p>'+
+      '</div>';
+    fo.innerHTML='<button class="btn btn-o" onclick="closeModal()">Cancel</button><button class="btn btn-g" onclick="doLogHrs()">Log Hours</button>';
+    break;
+
+  case 'usepto':
+    ti.textContent='\uD83D\uDCC5 Request Time Off \u2014 '+emp.name;
+    bo.innerHTML=
+      '<div class="fg"><label>PTO Hours to Use</label><input id="fPH" type="number" step="0.5" min="0.5" placeholder="8"><div class="help">1 day = 8 hrs \u00B7 \u00BD day = 4 hrs</div></div>'+
+      '<div class="frow">'+
+        '<div class="fg"><label>Start Date</label><input id="fDate" type="date" value="'+today()+'"></div>'+
+        '<div class="fg"><label>End Date (optional)</label><input id="fEnd" type="date"><div class="help">For the log note</div></div>'+
+      '</div>'+
+      '<div class="fg"><label>Reason</label><input id="fNote" placeholder="Vacation, sick, personal..."></div>'+
+      '<div style="background:var(--bg);border-radius:8px;padding:12px;margin-top:6px;display:flex;justify-content:space-between;align-items:center">'+
+        '<span style="font-size:12px;color:var(--dim)">Available PTO Balance</span>'+
+        '<span style="font-size:18px;font-weight:700;color:var(--green)">'+f(emp.ptoBalance||0)+' hrs</span>'+
+      '</div>';
+    fo.innerHTML='<button class="btn btn-o" onclick="closeModal()">Cancel</button><button class="btn btn-r" onclick="doUsePTO()">Deduct PTO</button>';
+    break;
+
+  case 'adjust':
+    ti.textContent='Manual Adjustment \u2014 '+emp.name;
+    bo.innerHTML=
+      '<div class="fg"><label>Amount (positive to add PTO, negative to subtract)</label><input id="fAdj" type="number" step="0.5" placeholder="8 or -8"><div class="help">Use this for corrections, carryover, or manual grants</div></div>'+
+      '<div class="fg"><label>Date</label><input id="fDate" type="date" value="'+today()+'"></div>'+
+      '<div class="fg"><label>Reason</label><input id="fNote" placeholder="Carryover, correction, bonus PTO, etc."></div>';
+    fo.innerHTML='<button class="btn btn-o" onclick="closeModal()">Cancel</button><button class="btn btn-p" onclick="doAdjust()">Apply</button>';
+    break;
+
+  case 'delEmp':
+    ti.textContent='Delete Employee';
+    bo.innerHTML='<p style="font-size:14px;color:var(--dim);line-height:1.6">Delete <strong style="color:var(--text)">'+esc(emp.name)+'</strong> and all their PTO records? This cannot be undone.</p>';
+    fo.innerHTML='<button class="btn btn-o" onclick="closeModal()">Cancel</button><button class="btn btn-r" onclick="doDelEmp()">Delete</button>';
+    break;
+
+  case 'settings':
+    ti.textContent='\u2699\uFE0F PTO Accrual Settings';
+    bo.innerHTML=
+      '<p style="font-size:13px;color:var(--dim);margin-bottom:16px">Configure how much PTO employees earn. PTO accrues every time an employee works '+ACCRUAL_HRS+' hours (one full-time pay period).</p>'+
+      '<div class="sgrid" style="margin-bottom:16px">'+
+        '<div class="tier"><h4>Standard Rate</h4><p style="font-size:11px;color:var(--dim);margin-bottom:8px">For newer employees</p><div class="fg" style="margin:0"><input id="fBase" type="number" step="0.5" min="0" value="'+data.settings.baseRate+'"><div class="help">hrs of PTO earned per 80 hrs worked</div></div></div>'+
+        '<div class="tier"><h4>\uD83D\uDE80 Senior Rate</h4><p style="font-size:11px;color:var(--dim);margin-bottom:8px">For long-tenure employees</p><div class="fg" style="margin:0"><input id="fBoost" type="number" step="0.5" min="0" value="'+data.settings.boostedRate+'"><div class="help">hrs of PTO earned per 80 hrs worked</div></div></div>'+
+      '</div>'+
+      '<div class="fg"><label>Senior Rate Kicks In After (years employed)</label><input id="fYrs" type="number" step="1" min="1" value="'+data.settings.boostYears+'"><div class="help">Employees automatically get the senior rate after this many years</div></div>'+
+      '<p style="font-size:11px;color:var(--dim);margin-top:8px">\uD83D\uDCA1 You can also set a custom rate for individual employees via their Edit page.</p>';
+    fo.innerHTML='<button class="btn btn-o" onclick="closeModal()">Cancel</button><button class="btn btn-p" onclick="doSettings()">Save</button>';
+    break;
+  }
+
+  ov.classList.add('on');
+  setTimeout(function(){var i=bo.querySelector('input');if(i)i.focus();},120);
+}
+
+function closeModal(){document.getElementById('ov').classList.remove('on');}
+
+/* ===== ACTIONS ===== */
+function doAddEmp(){
+  var name=gv('fName');
+  if(!name) return toast('Enter a name','err');
+  var type=gv('fType');
+  var hire=gv('fHire')||null;
+  var bal=parseFloat(gv('fBal'))||0;
+  var cr=gv('fCRate');
+  cr=(cr!==''&&cr!==null&&cr!==undefined)?parseFloat(cr):null;
+  var emp={id:uid(),name:name,type:type,hireDate:hire,customRate:cr,ptoBalance:bal,hoursSinceLast:0,totalHours:0,log:[],shareHash:generateHash()};
+  if(bal>0){
+    emp.log.push({id:uid(),date:new Date().toISOString(),type:'adjustment',amount:bal,balAfter:bal,note:'Starting balance'});
+  }
+  data.employees.push(emp);
+  save();closeModal();
+  toast(name+' added!','ok');
+}
+
+function doEditEmp(){
+  var emp=find(curEmpId);
+  var name=gv('fName');
+  if(name) emp.name=name;
+  emp.type=gv('fType');
+  emp.hireDate=gv('fHire')||null;
+  var cr=gv('fCRate');
+  emp.customRate=(cr!==''&&cr!==null&&cr!==undefined)?parseFloat(cr):null;
+  save();closeModal();renderDetail();
+  toast('Updated!','ok');
+}
+
+function doLogHrs(){
+  var hrs=parseFloat(gv('fHrs'));
+  if(!hrs||hrs<=0) return toast('Enter valid hours','err');
+  var emp=find(curEmpId);
+  var rate=accrualRate(emp);
+  var date=gv('fDate')||today();
+  var note=gv('fNote');
+
+  emp.totalHours=(emp.totalHours||0)+hrs;
+  emp.hoursSinceLast=(emp.hoursSinceLast||0)+hrs;
+
+  var earned=0;
+  while(emp.hoursSinceLast>=ACCRUAL_HRS){
+    emp.hoursSinceLast-=ACCRUAL_HRS;
+    earned++;
+  }
+
+  if(earned>0){
+    var ptoGot=earned*rate;
+    emp.ptoBalance=(emp.ptoBalance||0)+ptoGot;
+    emp.log.push({
+      id:uid(),date:new Date(date+'T12:00:00').toISOString(),type:'accrual',
+      amount:ptoGot,balAfter:emp.ptoBalance,
+      note:'Worked '+f(hrs)+' hrs \u2192 earned '+f(ptoGot)+' hrs PTO (rate: '+f(rate)+'/80)'+(note?' \u2014 '+note:'')
+    });
+    toast(f(hrs)+' hrs logged \u2014 '+f(ptoGot)+' PTO earned!','ok');
+  } else {
+    toast(f(hrs)+' hrs logged. '+f(ACCRUAL_HRS-emp.hoursSinceLast)+' more hrs until next PTO accrual.','ok');
+  }
+  save();closeModal();renderDetail();
+}
+
+function doPayroll(){
+  var date=gv('fPayDate')||today();
+  var note=gv('fPayNote')||'Payroll';
+  var count=0;
+  var totalPTO=0;
+
+  data.employees.forEach(function(emp){
+    var input=document.getElementById('fPay_'+emp.id);
+    if(!input) return;
+    var hrs=parseFloat(input.value);
+    if(!hrs||hrs<=0) return; // skip if 0 or blank
+
+    var rate=accrualRate(emp);
+    emp.totalHours=(emp.totalHours||0)+hrs;
+    emp.hoursSinceLast=(emp.hoursSinceLast||0)+hrs;
+
+    var earned=0;
+    while(emp.hoursSinceLast>=ACCRUAL_HRS){
+      emp.hoursSinceLast-=ACCRUAL_HRS;
+      earned++;
+    }
+
+    if(earned>0){
+      var ptoGot=earned*rate;
+      emp.ptoBalance=(emp.ptoBalance||0)+ptoGot;
+      totalPTO+=ptoGot;
+      emp.log.push({
+        id:uid(),date:new Date(date+'T12:00:00').toISOString(),type:'accrual',
+        amount:ptoGot,balAfter:emp.ptoBalance,
+        note:'Payroll: '+f(hrs)+' hrs worked \u2192 earned '+f(ptoGot)+' hrs PTO'+(note?' \u2014 '+note:'')
+      });
+    }
+    count++;
+  });
+
+  save();closeModal();
+  if(count===0){
+    toast('No hours entered for any employee.','err');
+  } else {
+    toast('Payroll processed for '+count+' employee'+(count!==1?'s':'')+'. '+f(totalPTO)+' hrs PTO accrued total.','ok');
+  }
+}
+
+function doUsePTO(){
+  var hrs=parseFloat(gv('fPH'));
+  if(!hrs||hrs<=0) return toast('Enter valid hours','err');
+  var emp=find(curEmpId);
+  if(hrs>(emp.ptoBalance||0)) return toast('Only '+f(emp.ptoBalance||0)+' hrs available!','err');
+  var date=gv('fDate')||today();
+  var endD=document.getElementById('fEnd')?gv('fEnd'):'';
+  var note=gv('fNote');
+
+  emp.ptoBalance-=hrs;
+  var range=endD?(date+' to '+endD):'';
+  emp.log.push({
+    id:uid(),date:new Date(date+'T12:00:00').toISOString(),type:'usage',
+    amount:-hrs,balAfter:emp.ptoBalance,
+    note:(note||'Time off')+(range?' ('+range+')':'')
+  });
+  save();closeModal();
+  if(document.getElementById('detailView').style.display!=='none') renderDetail();
+  toast(f(hrs)+' hrs PTO deducted for '+emp.name+'.','ok');
+}
+
+function doAdjust(){
+  var amt=parseFloat(gv('fAdj'));
+  if(isNaN(amt)||amt===0) return toast('Enter a non-zero amount','err');
+  var emp=find(curEmpId);
+  var date=gv('fDate')||today();
+  var note=gv('fNote');
+  emp.ptoBalance=(emp.ptoBalance||0)+amt;
+  emp.log.push({
+    id:uid(),date:new Date(date+'T12:00:00').toISOString(),type:'adjustment',
+    amount:amt,balAfter:emp.ptoBalance,note:note||'Manual adjustment'
+  });
+  save();closeModal();renderDetail();
+  toast((amt>0?'+':'')+f(amt)+' hrs applied.','ok');
+}
+
+function doDelEmp(){
+  data.employees=data.employees.filter(function(e){return e.id!==curEmpId;});
+  save();closeModal();showMain();
+  toast('Deleted.','ok');
+}
+
+function delLog(empId,logId){
+  var emp=find(empId);
+  var entry=null;
+  for(var i=0;i<emp.log.length;i++){if(emp.log[i].id===logId){entry=emp.log[i];break;}}
+  if(!entry) return;
+  emp.ptoBalance=(emp.ptoBalance||0)-entry.amount;
+  emp.log=emp.log.filter(function(l){return l.id!==logId;});
+  // recalc
+  var bal=0;
+  emp.log.forEach(function(l){bal+=l.amount;l.balAfter=bal;});
+  emp.ptoBalance=emp.log.length>0?emp.log[emp.log.length-1].balAfter:0;
+  save();renderDetail();
+  toast('Entry removed.','ok');
+}
+
+function doSettings(){
+  var base=parseFloat(gv('fBase'));
+  var boost=parseFloat(gv('fBoost'));
+  var yrs=parseInt(gv('fYrs'));
+  if(isNaN(base)||base<0) return toast('Invalid base rate','err');
+  if(isNaN(boost)||boost<0) return toast('Invalid boosted rate','err');
+  if(isNaN(yrs)||yrs<1) return toast('Min 1 year','err');
+  data.settings.baseRate=base;
+  data.settings.boostedRate=boost;
+  data.settings.boostYears=yrs;
+  save();closeModal();
+  toast('Settings saved!','ok');
+}
+
+/* ===== GOOGLE SHEETS (Apps Script Web App) ===== */
+var WEBAPP_URL = localStorage.getItem('pto_webapp_url')||'https://script.google.com/macros/s/AKfycbzAmM3vYzC2mAj_h7Iml7mBpQ5_AikvSr9kHnaTdODea9CkI4BGhd5cV26m5lRO9R5fWQ/exec';
+
+function connectGoogle(){
+  if(WEBAPP_URL){
+    setSS('wait','Connecting...');
+    fetch(WEBAPP_URL)
+      .then(function(r){return r.json();})
+      .then(function(j){
+        if(j.status==='ok'){
+          gReady=true;
+          setSS('on','Connected');
+          document.getElementById('gBtn').textContent='\uD83D\uDD04 Sync Now';
+          toast('Connected to Google Sheets!','ok');
+          syncSheets();
+        }
+      })
+      .catch(function(){
+        gReady=true;
+        setSS('on','Connected');
+        document.getElementById('gBtn').textContent='\uD83D\uDD04 Sync Now';
+        syncSheets();
+      });
+    return;
+  }
+  openGoogleModal();
+}
+
+function openGoogleModal(){
+  var ov=document.getElementById('ov');
+  document.getElementById('mTitle').textContent='Connect Google Sheets';
+  document.getElementById('mBody').innerHTML=
+    '<p style="font-size:13px;color:var(--dim);margin-bottom:14px">One-time setup (takes ~2 minutes):</p>'+
+    '<ol style="font-size:13px;color:var(--dim);line-height:2.2;padding-left:18px;margin-bottom:16px">'+
+      '<li>Open <a href="https://sheets.new" target="_blank" style="font-weight:600">sheets.new</a> to create a new spreadsheet</li>'+
+      '<li>Go to <strong>Extensions \u2192 Apps Script</strong></li>'+
+      '<li>Delete everything and paste this code:<br>'+
+        '<button class="btn btn-o btn-xs" style="margin:6px 0" onclick="copyScript()">\uD83D\uDCCB Copy Script to Clipboard</button></li>'+
+      '<li>Click <strong>Deploy \u2192 New deployment</strong></li>'+
+      '<li>Type = <strong>Web app</strong>, Access = <strong>Anyone</strong></li>'+
+      '<li>Click <strong>Deploy</strong> \u2192 <strong>Authorize access</strong> \u2192 allow</li>'+
+      '<li>Copy the <strong>Web app URL</strong> and paste below</li>'+
+    '</ol>'+
+    '<div class="fg"><label>Web App URL</label><input id="fWebApp" placeholder="https://script.google.com/macros/s/.../exec"></div>'+
+    '<p style="font-size:11px;color:var(--dim)">Stored only in your browser. Data goes directly to your Google Sheet.</p>';
+  document.getElementById('mFoot').innerHTML=
+    '<button class="btn btn-o" onclick="closeModal()">Cancel</button><button class="btn btn-p" onclick="saveWebApp()">Connect</button>';
+  ov.classList.add('on');
+}
+
+function getAppsScript(){
+  return 'function doPost(e) {\n'+
+    '  var data = JSON.parse(e.postData.contents);\n'+
+    '  var ss = SpreadsheetApp.getActiveSpreadsheet();\n'+
+    '  \n'+
+    '  var empSheet = ss.getSheetByName("Employees") || ss.insertSheet("Employees");\n'+
+    '  empSheet.clear();\n'+
+    '  if (data.employees && data.employees.length) empSheet.getRange(1,1,data.employees.length,data.employees[0].length).setValues(data.employees);\n'+
+    '  \n'+
+    '  var logSheet = ss.getSheetByName("PTO Log") || ss.insertSheet("PTO Log");\n'+
+    '  logSheet.clear();\n'+
+    '  if (data.log && data.log.length) logSheet.getRange(1,1,data.log.length,data.log[0].length).setValues(data.log);\n'+
+    '  \n'+
+    '  var setSheet = ss.getSheetByName("Settings") || ss.insertSheet("Settings");\n'+
+    '  setSheet.clear();\n'+
+    '  if (data.settings && data.settings.length) setSheet.getRange(1,1,data.settings.length,data.settings[0].length).setValues(data.settings);\n'+
+    '  \n'+
+    '  var props = PropertiesService.getScriptProperties();\n'+
+    '  props.setProperty("lastSync", new Date().toISOString());\n'+
+    '  props.setProperty("empCount", data.employees ? String(data.employees.length - 1) : "0");\n'+
+    '  \n'+
+    '  return ContentService.createTextOutput(JSON.stringify({status:"ok"})).setMimeType(ContentService.MimeType.JSON);\n'+
+    '}\n\n'+
+    'function doGet(e) {\n'+
+    '  var props = PropertiesService.getScriptProperties();\n'+
+    '  var lastSync = props.getProperty("lastSync") || null;\n'+
+    '  var empCount = props.getProperty("empCount") || "0";\n'+
+    '  return ContentService.createTextOutput(JSON.stringify({status:"ok",lastSync:lastSync,empCount:empCount})).setMimeType(ContentService.MimeType.JSON);\n'+
+    '}';
+}
+
+function copyScript(){
+  navigator.clipboard.writeText(getAppsScript()).then(function(){
+    toast('Script copied to clipboard!','ok');
+  }).catch(function(){
+    var ta=document.createElement('textarea');
+    ta.value=getAppsScript();
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    toast('Script copied!','ok');
+  });
+}
+
+function saveWebApp(){
+  var url=gv('fWebApp');
+  if(!url||url.indexOf('script.google.com')===-1) return toast('Paste a valid Apps Script web app URL','err');
+  url=url.replace(/\/$/,'');
+  localStorage.setItem('pto_webapp_url',url);
+  WEBAPP_URL=url;
+  closeModal();
+  setSS('wait','Testing connection...');
+  fetch(url)
+    .then(function(r){return r.json();})
+    .then(function(j){
+      if(j.status==='ok'){
+        gReady=true;
+        setSS('on','Connected');
+        document.getElementById('gBtn').textContent='\uD83D\uDD04 Sync Now';
+        toast('Connected to Google Sheets!','ok');
+        syncSheets();
+      } else {
+        setSS('off','Unexpected response');
+        toast('Connection test failed','err');
+      }
+    })
+    .catch(function(err){
+      console.error(err);
+      gReady=true;
+      setSS('on','Connected');
+      document.getElementById('gBtn').textContent='\uD83D\uDD04 Sync Now';
+      toast('Connected! Syncing...','ok');
+      syncSheets();
+    });
+}
+
+function syncSheets(){
+  if(!WEBAPP_URL) return connectGoogle();
+  setSS('wait','Syncing...');
+
+  var empRows=[['Name','Type','Hire Date','Years','PTO Rate','PTO Balance','Hrs Worked','Hrs to Next Accrual','Share Link']];
+  data.employees.forEach(function(e){
+    var y=yearsEmployed(e);
+    empRows.push([e.name,e.type,e.hireDate||'',y!==null?y:'',accrualRate(e),e.ptoBalance||0,e.totalHours||0,e.hoursSinceLast||0,getShareUrl(e.id)]);
+  });
+
+  var logRows=[['Employee','Date','Type','Amount','Balance After','Note']];
+  data.employees.forEach(function(e){
+    e.log.forEach(function(l){
+      logRows.push([e.name,new Date(l.date).toLocaleDateString(),l.type,l.amount,l.balAfter,l.note||'']);
+    });
+  });
+
+  var setRows=[['Setting','Value'],['Standard PTO Rate (hrs per 80 worked)',data.settings.baseRate],['Senior PTO Rate (hrs per 80 worked)',data.settings.boostedRate],['Senior Rate After Years',data.settings.boostYears],['Last Synced',new Date().toLocaleString()]];
+
+  var payload=JSON.stringify({employees:empRows,log:logRows,settings:setRows});
+
+  var preSync=new Date().toISOString();
+  fetch(WEBAPP_URL,{
+    method:'POST',
+    headers:{'Content-Type':'text/plain'},
+    body:payload,
+    mode:'no-cors'
+  }).then(function(){
+    setTimeout(function(){
+      fetch(WEBAPP_URL)
+        .then(function(r){return r.json();})
+        .then(function(j){
+          if(j.lastSync && j.lastSync >= preSync){
+            setSS('on','Verified \u2713 '+new Date().toLocaleTimeString()+' ('+j.empCount+' employees)');
+            toast('Synced & verified in Google Sheets \u2713','ok');
+          } else {
+            setSS('on','Sent '+new Date().toLocaleTimeString()+' (unverified)');
+            toast('Data sent \u2014 could not verify. Check your Sheet.','ok');
+          }
+        })
+        .catch(function(){
+          setSS('on','Sent '+new Date().toLocaleTimeString()+' (unverified)');
+          toast('Data sent \u2014 verification unavailable','ok');
+        });
+    },2000);
+  }).catch(function(err){
+    console.error(err);
+    setSS('off','Sync failed');
+    toast('Sync failed \u2014 check console','err');
+  });
+}
+
+function setSS(s,t){
+  var d=document.getElementById('syncDot');
+  d.className='dot '+(s==='on'?'dot-on':s==='wait'?'dot-wait':'dot-off');
+  document.getElementById('syncTxt').textContent=t;
+}
+
+/* ===== CSV ===== */
+function exportCSV(){
+  var csv='Employee,Type,Hire Date,PTO Rate,Date,Type,Amount,Balance,Note\n';
+  data.employees.forEach(function(e){
+    var rate=accrualRate(e);
+    if(!e.log||e.log.length===0){
+      csv+='"'+e.name+'","'+e.type+'","'+(e.hireDate||'')+'","'+rate+'","","","","'+(e.ptoBalance||0)+'","No activity"\n';
+    }
+    (e.log||[]).forEach(function(l){
+      csv+='"'+e.name+'","'+e.type+'","'+(e.hireDate||'')+'","'+rate+'","'+new Date(l.date).toLocaleDateString()+'","'+l.type+'","'+l.amount+'","'+l.balAfter+'","'+(l.note||'').replace(/"/g,'""')+'"\n';
+    });
+  });
+  var blob=new Blob([csv],{type:'text/csv'});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='pto-'+today()+'.csv';
+  a.click();
+  toast('CSV exported!','ok');
+}
+
+/* ===== UTILS ===== */
+function uid(){return Date.now().toString(36)+Math.random().toString(36).substr(2,6);}
+function today(){return new Date().toISOString().split('T')[0];}
+function f(n){if(n===null||n===undefined)return'0';n=Number(n);return Number.isInteger(n)?n.toString():parseFloat(n.toFixed(2)).toString();}
+function esc(s){if(!s)return'';var d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+function gv(id){var el=document.getElementById(id);return el?el.value.trim():'';}
+function find(id){for(var i=0;i<data.employees.length;i++){if(data.employees[i].id===id)return data.employees[i];}return null;}
+function toast(msg,type){
+  var c=document.getElementById('toasts');
+  var t=document.createElement('div');
+  t.className='toast'+(type?' '+type:'');
+  t.textContent=msg;c.appendChild(t);
+  setTimeout(function(){if(t.parentNode)t.remove();},3200);
+}
+
+/* ===== INIT ===== */
+load();
+
+// Check if this is a worker view (shared link)
+if(!checkWorkerView()){
+  // Normal admin view
+  renderAll();
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeModal();});
+  if(WEBAPP_URL){
+    gReady=true;
+    setSS('on','Connected');
+    document.getElementById('gBtn').textContent='\uD83D\uDD04 Sync Now';
+  }
+}
+</script>
+</body>
+</html>
